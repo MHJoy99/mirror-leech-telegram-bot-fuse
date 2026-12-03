@@ -118,3 +118,9 @@ Symptom: after a day or two every upload sits at 0 B, then fails with "Files Cor
 - A small host service checks the bot every minute and restarts the container when it is clearly unwell: memory at 88% or more of its limit for 5 minutes, an abnormal thread count, uploads that stopped moving for 10 minutes or repeated upload failures, a status API that stopped answering, or (since 2026-11-27) uploads timing out on every bot (at least 15 bot switches and more switches than finished uploads in the last hour; this was behind the "Corrupted Files" split parts). It also restarts after 36 hours at a moment with no upload running (preferring the night), and after 48 hours regardless.
 - Safety: 20 minutes between restarts, at most 4 in 6 hours (then it stops and tells the owner once), a dry-run mode and a kill switch. Before each restart it saves the list of running tasks, so lost orders can be resent.
 - No bot code, file names, captions, events or API fields changed.
+
+## Playable split resource bounds and fallback progress (2026-12-03)
+
+- On 2160p H.265 files inside a 0.8-CPU / 3 GiB container, playable-split verification used to run two splits at once and up to 6 parallel decode checks per split without thread or stream limits, causing 120 s decode timeouts, 3x re-splits across `-map` variants, and cgroup OOM kills. A `ProcessLookupError` on an already-exited `ffmpeg` process also discarded finished splits and fell back to raw byte splitting with frozen status progress.
+- Video splits (both playable `ffmpeg` and raw `split`) now run one at a time under `nice -n 19`, decode verification runs sequentially with `-threads 2 -an -sn -dn` (`-t 1.5` / `-sseof -2`), timeouts/stalls exit the variant loop without re-splitting, `proc.kill()` ignores exited processes, and raw byte-split fallback reports live byte progress.
+- No file names, split part names, captions, tags, status API fields, or destination chats changed.
